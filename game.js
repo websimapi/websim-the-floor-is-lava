@@ -56,7 +56,7 @@ class Game {
         this.assetGenerator = new AssetGenerator();
         await this.assetGenerator.initialize();
         
-        // Create player
+        // Create player with image
         this.player = new Player(
             100, 
             this.canvas.height - 150, 

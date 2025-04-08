@@ -18,10 +18,10 @@ export class Player {
         // Rocket fuel properties
         this.maxFuel = 100;
         this.fuel = this.maxFuel;
-        this.fuelConsumptionRate = 1.5;
-        this.fuelRegenerationRate = 0.5;
+        this.fuelConsumptionRate = 1;
+        this.fuelRegenerationRate = 1.2;
         this.isFlying = false;
-        this.thrustPower = 0.35;
+        this.thrustPower = 0.5;
         
         this.facingRight = true;
     }
