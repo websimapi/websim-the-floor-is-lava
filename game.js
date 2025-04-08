@@ -89,6 +89,16 @@ class Game {
         );
         this.platforms.push(ground);
         
+        // Add a platform directly under the player spawn position
+        const spawnPlatform = new Platform(
+            50, 
+            this.canvas.height - 150 + 80, // Player spawn y + player height
+            150, 
+            40, 
+            this.assetGenerator.platformImages?.couch
+        );
+        this.platforms.push(spawnPlatform);
+        
         // Add some initial platforms
         for (let i = 0; i < 5; i++) {
             this.addRandomPlatform();
