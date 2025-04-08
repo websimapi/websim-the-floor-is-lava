@@ -103,27 +103,57 @@ export class AssetGenerator {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = imageData.data;
         
+        // Track the outline points
+        const outlinePoints = [];
+        
         // Loop through pixels and make white/near-white pixels transparent
-        for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            
-            // Check if the pixel is white or near white
-            if (r > 240 && g > 240 && b > 240) {
-                data[i + 3] = 0; // Set alpha to 0 (transparent)
-            }
-            
-            // Edge detection - if this pixel is not white but neighbors are, it's an edge
-            if (i > 0 && i < data.length - 4) {
-                // Check if this is a non-white pixel next to a white one
-                const isEdge = (r < 240 || g < 240 || b < 240) && 
-                               ((data[i - 4] > 240 && data[i - 3] > 240 && data[i - 2] > 240) || 
-                                (data[i + 4] > 240 && data[i + 5] > 240 && data[i + 6] > 240));
+        for (let y = 0; y < canvas.height; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+                const i = (y * canvas.width + x) * 4;
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
                 
-                if (isEdge) {
-                    // Smooth edge by making it slightly transparent
-                    data[i + 3] = Math.max(data[i + 3] - 40, 180);
+                // Check if the pixel is white or near white
+                if (r > 240 && g > 240 && b > 240) {
+                    data[i + 3] = 0; // Set alpha to 0 (transparent)
+                } else {
+                    // Edge detection - check surrounding pixels
+                    let isEdge = false;
+                    
+                    // Check if any surrounding pixel is transparent or outside the image
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+                            
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            
+                            if (nx < 0 || nx >= canvas.width || ny < 0 || ny >= canvas.height) {
+                                isEdge = true;
+                                continue;
+                            }
+                            
+                            const ni = (ny * canvas.width + nx) * 4;
+                            const nr = data[ni];
+                            const ng = data[ni + 1];
+                            const nb = data[ni + 2];
+                            
+                            if (nr > 240 && ng > 240 && nb > 240) {
+                                isEdge = true;
+                            }
+                        }
+                    }
+                    
+                    if (isEdge) {
+                        // Store the edge point
+                        outlinePoints.push({x, y});
+                        
+                        // We can highlight the edge for debugging by making it a distinct color
+                        data[i] = 255;   // Red
+                        data[i + 1] = 0; // Green
+                        data[i + 2] = 0; // Blue
+                    }
                 }
             }
         }
@@ -131,33 +161,24 @@ export class AssetGenerator {
         // Put the processed data back on the canvas
         ctx.putImageData(imageData, 0, 0);
         
-        // Generate pixel map for collision detection
-        const pixelMap = this.generatePixelMap(canvas, imageData);
+        // Simplify the outline - take every Nth point to reduce complexity
+        const simplifiedOutline = this.simplifyOutline(outlinePoints, 5);
         
         // Create a new image from the processed canvas
         const processedImg = new Image();
         processedImg.src = canvas.toDataURL();
-        processedImg.pixelMap = pixelMap;
+        
+        // Attach the outline points to the image for collision detection
+        processedImg.outlinePoints = simplifiedOutline;
         
         return processedImg;
     }
     
-    generatePixelMap(canvas, imageData) {
-        const data = imageData.data;
-        const width = canvas.width;
-        const height = canvas.height;
-        const pixelMap = [];
-        
-        // Create a 2D array representing which pixels are visible
-        for (let y = 0; y < height; y++) {
-            pixelMap[y] = [];
-            for (let x = 0; x < width; x++) {
-                const index = (y * width + x) * 4;
-                // If alpha > 0, pixel is visible
-                pixelMap[y][x] = data[index + 3] > 0;
-            }
+    simplifyOutline(points, step) {
+        const simplified = [];
+        for (let i = 0; i < points.length; i += step) {
+            simplified.push(points[i]);
         }
-        
-        return pixelMap;
+        return simplified;
     }
 }

@@ -72,61 +72,28 @@ export class Player {
     }
     
     isColliding(object) {
-        // First do a quick bounding box check (optimization)
-        if (!(this.x < object.x + object.width &&
-               this.x + this.width > object.x &&
-               this.y < object.y + object.height &&
-               this.y + this.height > object.y)) {
-            return false;
+        // For obstacles, use simple rectangle collision
+        if (!object.collisionPolygon) {
+            return this.x < object.x + object.width &&
+                   this.x + this.width > object.x &&
+                   this.y < object.y + object.height &&
+                   this.y + this.height > object.y;
         }
         
-        // If we have pixel maps available, do precise collision detection
-        if (this.image?.pixelMap && object.image?.pixelMap) {
-            return this.pixelPerfectCollision(object);
-        }
+        // For platforms with collision polygons, check corners of the player against the polygon
+        const corners = [
+            { x: this.x, y: this.y },                           // Top-left
+            { x: this.x + this.width, y: this.y },              // Top-right
+            { x: this.x, y: this.y + this.height },             // Bottom-left
+            { x: this.x + this.width, y: this.y + this.height } // Bottom-right
+        ];
         
-        // Fallback to bounding box collision
-        return true;
-    }
-    
-    pixelPerfectCollision(object) {
-        // Calculate the overlap region
-        const overlapX = Math.max(this.x, object.x);
-        const overlapY = Math.max(this.y, object.y);
-        const overlapWidth = Math.min(this.x + this.width, object.x + object.width) - overlapX;
-        const overlapHeight = Math.min(this.y + this.height, object.y + object.height) - overlapY;
-        
-        // Check each pixel in the overlap region
-        for (let y = 0; y < overlapHeight; y++) {
-            for (let x = 0; x < overlapWidth; x++) {
-                // Get relative position in each object's coordinate system
-                const thisX = Math.floor(overlapX + x - this.x);
-                const thisY = Math.floor(overlapY + y - this.y);
-                const objX = Math.floor(overlapX + x - object.x);
-                const objY = Math.floor(overlapY + y - object.y);
-                
-                // Check if both objects have opaque pixels at this point
-                // Adjust for image scaling by using proportion of actual size to image size
-                const thisScaleX = this.image.width / this.width;
-                const thisScaleY = this.image.height / this.height;
-                const objScaleX = object.image.width / object.width;
-                const objScaleY = object.image.height / object.height;
-                
-                const thisPixelX = Math.min(Math.floor(thisX * thisScaleX), this.image.width - 1);
-                const thisPixelY = Math.min(Math.floor(thisY * thisScaleY), this.image.height - 1);
-                const objPixelX = Math.min(Math.floor(objX * objScaleX), object.image.width - 1);
-                const objPixelY = Math.min(Math.floor(objY * objScaleY), object.image.height - 1);
-                
-                // Check if both pixels are visible
-                if (thisPixelX >= 0 && thisPixelY >= 0 && objPixelX >= 0 && objPixelY >= 0 &&
-                    this.image.pixelMap[thisPixelY][thisPixelX] && 
-                    object.image.pixelMap[objPixelY][objPixelX]) {
-                    return true;
-                }
+        for (const corner of corners) {
+            if (object.isPointInside(corner.x, corner.y)) {
+                return true;
             }
         }
         
-        // No pixel overlap found
         return false;
     }
     
@@ -140,26 +107,6 @@ export class Player {
                 ctx.scale(-1, 1);
                 ctx.drawImage(this.image, -this.x - this.width, this.y, this.width, this.height);
                 ctx.restore();
-            }
-            
-            // Debug: draw pixel map hitbox
-            if (this.image.pixelMap) {
-                const scaleX = this.width / this.image.width;
-                const scaleY = this.height / this.image.height;
-                
-                ctx.fillStyle = 'rgba(0, 0, 255, 0.2)';
-                for (let y = 0; y < this.image.height; y++) {
-                    for (let x = 0; x < this.image.width; x++) {
-                        if (this.image.pixelMap[y][x]) {
-                            ctx.fillRect(
-                                this.x + (x * scaleX),
-                                this.y + (y * scaleY),
-                                scaleX,
-                                scaleY
-                            );
-                        }
-                    }
-                }
             }
         } else {
             // Fallback if image is not loaded

@@ -56,17 +56,17 @@ class Game {
         this.assetGenerator = new AssetGenerator();
         await this.assetGenerator.initialize();
         
-        // Create initial platforms first
-        this.createInitialPlatforms();
-        
-        // Create player and position on top of the initial platform
+        // Create player
         this.player = new Player(
-            this.canvas.width / 2 - 25, // Center horizontally 
-            this.canvas.height - 40 - 80, // Position on top of the ground platform
+            100, 
+            this.canvas.height - 150, 
             50, 
             80, 
             this.assetGenerator.playerImage
         );
+        
+        // Create initial platforms
+        this.createInitialPlatforms();
         
         // Enable start button only after assets are loaded
         document.getElementById('start-button').disabled = false;
@@ -78,30 +78,16 @@ class Game {
     }
     
     createInitialPlatforms() {
-        // Create ground platform - now with double width
+        // Create ground platform
         const groundImage = this.assetGenerator.platformImages?.ground;
-        
-        // First part of the ground
-        const ground1 = new Platform(
-            this.canvas.width / 2 - 400, 
+        const ground = new Platform(
+            0, 
             this.canvas.height - 40, 
-            400, 
+            this.canvas.width, 
             40, 
             groundImage
         );
-        
-        // Second part of the ground connecting to the first part
-        const ground2 = new Platform(
-            this.canvas.width / 2, 
-            this.canvas.height - 40, 
-            400, 
-            40, 
-            groundImage
-        );
-        
-        // Add the joined ground platforms
-        this.platforms.push(ground1);
-        this.platforms.push(ground2);
+        this.platforms.push(ground);
         
         // Add some initial platforms
         for (let i = 0; i < 5; i++) {
@@ -191,9 +177,8 @@ class Game {
         this.obstacles = [];
         this.createInitialPlatforms();
         
-        // Position player on top of the initial platform
-        this.player.x = this.canvas.width / 2 - 25;
-        this.player.y = this.canvas.height - 40 - 80;
+        this.player.x = 100;
+        this.player.y = this.canvas.height - 150;
         this.player.velY = 0;
         
         this.gameOverScreen.classList.add('hidden');
@@ -248,25 +233,40 @@ class Game {
             
             platform.x -= this.scrollSpeed;
             
-            // Check if player's feet are near the platform's top surface
-            const playerFeet = this.player.y + this.player.height;
-            const platformTop = platform.y;
+            // Update collision polygon position when platform moves
+            if (platform.collisionPolygon && platform.collisionPolygon.length > 0) {
+                platform.updateCollisionPolygon();
+            }
             
-            // Modified platform collision with shape-based detection
+            // Check collision with platform from above
+            const playerBottom = this.player.y + this.player.height;
+            const playerNextBottom = playerBottom + this.player.velY;
+            
             if (this.player.velY >= 0 && 
-                playerFeet <= platformTop + 10 &&
-                playerFeet + this.player.velY >= platformTop) {
+                playerBottom <= platform.y + 10 &&
+                playerNextBottom >= platform.y) {
                 
-                // Check horizontal alignment using pixel-perfect collision
-                const tempPlayer = {
-                    x: this.player.x,
-                    y: platformTop - this.player.height,
-                    width: this.player.width,
-                    height: this.player.height,
-                    image: this.player.image
-                };
+                // Check if horizontally within platform bounds
+                // For polygon collision, we check multiple points along the bottom of the player
+                let onThisPlatform = false;
                 
-                if (platform.isColliding(tempPlayer)) {
+                if (platform.collisionPolygon && platform.collisionPolygon.length > 0) {
+                    // Check multiple points along player's bottom
+                    const numPoints = 5;  // Number of points to check
+                    for (let j = 0; j <= numPoints; j++) {
+                        const testX = this.player.x + (this.player.width * j / numPoints);
+                        if (platform.isPointInside(testX, playerNextBottom)) {
+                            onThisPlatform = true;
+                            break;
+                        }
+                    }
+                } else {
+                    // Fallback to rectangle collision
+                    onThisPlatform = this.player.x + this.player.width > platform.x + 5 &&
+                                      this.player.x < platform.x + platform.width - 5;
+                }
+                
+                if (onThisPlatform) {
                     this.player.y = platform.y - this.player.height;
                     this.player.velY = 0;
                     this.player.canJump = true;
@@ -297,8 +297,34 @@ class Game {
             
             obstacle.update();
             
-            // Check collision with player using pixel-perfect collision
-            if (obstacle.isColliding(this.player)) {
+            // Check collision with player
+            if (obstacle.collisionPolygon && obstacle.collisionPolygon.length > 0) {
+                // Multiple points collision detection
+                const playerCorners = [
+                    { x: this.player.x, y: this.player.y },
+                    { x: this.player.x + this.player.width, y: this.player.y },
+                    { x: this.player.x, y: this.player.y + this.player.height },
+                    { x: this.player.x + this.player.width, y: this.player.y + this.player.height }
+                ];
+                
+                let collision = false;
+                for (const corner of playerCorners) {
+                    if (obstacle.isPointInside(corner.x, corner.y)) {
+                        collision = true;
+                        break;
+                    }
+                }
+                
+                if (collision) {
+                    this.lives--;
+                    this.obstacles.splice(i, 1);
+                    i--;
+                    
+                    if (this.lives <= 0) {
+                        this.gameOver = true;
+                    }
+                }
+            } else if (this.player.isColliding(obstacle)) {
                 this.lives--;
                 this.obstacles.splice(i, 1);
                 i--;
@@ -370,38 +396,15 @@ class Game {
         // Draw platforms
         for (const platform of this.platforms) {
             platform.draw(this.ctx);
-            
-            // Draw platform collision box
-            this.ctx.strokeStyle = 'rgba(0, 255, 0, 0.7)';
-            this.ctx.lineWidth = 2;
-            this.ctx.strokeRect(platform.x, platform.y, platform.width, platform.height);
         }
         
         // Draw obstacles
         for (const obstacle of this.obstacles) {
             obstacle.draw(this.ctx);
-            
-            // Draw obstacle collision box
-            this.ctx.strokeStyle = 'rgba(255, 0, 0, 0.7)';
-            this.ctx.lineWidth = 2;
-            this.ctx.strokeRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         }
         
         // Draw player
         this.player.draw(this.ctx);
-        
-        // Draw player collision box
-        this.ctx.strokeStyle = 'rgba(0, 0, 255, 0.7)';
-        this.ctx.lineWidth = 2;
-        this.ctx.strokeRect(this.player.x, this.player.y, this.player.width, this.player.height);
-        
-        // Draw player feet detection line
-        this.ctx.strokeStyle = 'rgba(255, 255, 0, 0.9)';
-        this.ctx.lineWidth = 3;
-        this.ctx.beginPath();
-        this.ctx.moveTo(this.player.x, this.player.y + this.player.height);
-        this.ctx.lineTo(this.player.x + this.player.width, this.player.y + this.player.height);
-        this.ctx.stroke();
     }
     
     gameLoop() {

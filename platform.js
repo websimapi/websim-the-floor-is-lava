@@ -5,30 +5,47 @@ export class Platform {
         this.width = width;
         this.height = height;
         this.image = image;
+        
+        // Create collision polygon from outline points if available
+        this.collisionPolygon = [];
+        if (image && image.outlinePoints) {
+            this.updateCollisionPolygon();
+        }
+    }
+    
+    updateCollisionPolygon() {
+        this.collisionPolygon = [];
+        if (this.image && this.image.outlinePoints) {
+            // Scale and position the outline points based on actual size and position
+            const scaleX = this.width / this.image.width;
+            const scaleY = this.height / this.image.height;
+            
+            for (const point of this.image.outlinePoints) {
+                this.collisionPolygon.push({
+                    x: this.x + point.x * scaleX,
+                    y: this.y + point.y * scaleY
+                });
+            }
+        }
     }
     
     draw(ctx) {
         if (this.image) {
             ctx.drawImage(this.image, this.x, this.y, this.width, this.height);
             
-            // Debug: draw pixel map hitbox
-            if (this.image.pixelMap) {
-                const scaleX = this.width / this.image.width;
-                const scaleY = this.height / this.image.height;
+            // Draw the outline
+            if (this.collisionPolygon.length > 0) {
+                ctx.beginPath();
+                ctx.moveTo(this.collisionPolygon[0].x, this.collisionPolygon[0].y);
                 
-                ctx.fillStyle = 'rgba(0, 255, 0, 0.2)';
-                for (let y = 0; y < this.image.height; y++) {
-                    for (let x = 0; x < this.image.width; x++) {
-                        if (this.image.pixelMap[y][x]) {
-                            ctx.fillRect(
-                                this.x + (x * scaleX),
-                                this.y + (y * scaleY),
-                                scaleX,
-                                scaleY
-                            );
-                        }
-                    }
+                for (let i = 1; i < this.collisionPolygon.length; i++) {
+                    ctx.lineTo(this.collisionPolygon[i].x, this.collisionPolygon[i].y);
                 }
+                
+                ctx.closePath();
+                ctx.strokeStyle = 'lime';
+                ctx.lineWidth = 2;
+                ctx.stroke();
             }
         } else {
             // Fallback if image is not loaded
@@ -37,61 +54,24 @@ export class Platform {
         }
     }
     
-    isColliding(object) {
-        // First do a quick bounding box check (optimization)
-        if (!(this.x < object.x + object.width &&
-               this.x + this.width > object.x &&
-               this.y < object.y + object.height &&
-               this.y + this.height > object.y)) {
-            return false;
+    // Check if a point is inside the collision polygon
+    isPointInside(px, py) {
+        if (this.collisionPolygon.length === 0) {
+            // Fallback to rectangle collision if no polygon
+            return px >= this.x && px <= this.x + this.width &&
+                   py >= this.y && py <= this.y + this.height;
         }
         
-        // If we have pixel maps available, do precise collision detection
-        if (this.image?.pixelMap && object.image?.pixelMap) {
-            return this.pixelPerfectCollision(object);
+        let inside = false;
+        for (let i = 0, j = this.collisionPolygon.length - 1; i < this.collisionPolygon.length; j = i++) {
+            const xi = this.collisionPolygon[i].x, yi = this.collisionPolygon[i].y;
+            const xj = this.collisionPolygon[j].x, yj = this.collisionPolygon[j].y;
+            
+            const intersect = ((yi > py) !== (yj > py)) &&
+                (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+            if (intersect) inside = !inside;
         }
         
-        // Fallback to bounding box collision
-        return true;
-    }
-    
-    pixelPerfectCollision(object) {
-        // Calculate the overlap region
-        const overlapX = Math.max(this.x, object.x);
-        const overlapY = Math.max(this.y, object.y);
-        const overlapWidth = Math.min(this.x + this.width, object.x + object.width) - overlapX;
-        const overlapHeight = Math.min(this.y + this.height, object.y + object.height) - overlapY;
-        
-        // Check each pixel in the overlap region
-        for (let y = 0; y < overlapHeight; y++) {
-            for (let x = 0; x < overlapWidth; x++) {
-                // Get relative position in each object's coordinate system
-                const thisX = Math.floor(overlapX + x - this.x);
-                const thisY = Math.floor(overlapY + y - this.y);
-                const objX = Math.floor(overlapX + x - object.x);
-                const objY = Math.floor(overlapY + y - object.y);
-                
-                // Adjust for image scaling by using proportion of actual size to image size
-                const thisScaleX = this.image.width / this.width;
-                const thisScaleY = this.image.height / this.height;
-                const objScaleX = object.image.width / object.width;
-                const objScaleY = object.image.height / object.height;
-                
-                const thisPixelX = Math.min(Math.floor(thisX * thisScaleX), this.image.width - 1);
-                const thisPixelY = Math.min(Math.floor(thisY * thisScaleY), this.image.height - 1);
-                const objPixelX = Math.min(Math.floor(objX * objScaleX), object.image.width - 1);
-                const objPixelY = Math.min(Math.floor(objY * objScaleY), object.image.height - 1);
-                
-                // Check if both pixels are visible
-                if (thisPixelX >= 0 && thisPixelY >= 0 && objPixelX >= 0 && objPixelY >= 0 &&
-                    this.image.pixelMap[thisPixelY][thisPixelX] && 
-                    object.image.pixelMap[objPixelY][objPixelX]) {
-                    return true;
-                }
-            }
-        }
-        
-        // No pixel overlap found
-        return false;
+        return inside;
     }
 }
