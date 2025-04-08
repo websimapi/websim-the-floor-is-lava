@@ -103,23 +103,15 @@ export class AssetGenerator {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = imageData.data;
         
-        // Store non-transparent pixels for collision detection
-        const nonTransparentPixels = [];
-        
         // Loop through pixels and make white/near-white pixels transparent
         for (let i = 0; i < data.length; i += 4) {
             const r = data[i];
             const g = data[i + 1];
             const b = data[i + 2];
             
-            const x = (i / 4) % canvas.width;
-            const y = Math.floor((i / 4) / canvas.width);
-            
             // Check if the pixel is white or near white
             if (r > 240 && g > 240 && b > 240) {
                 data[i + 3] = 0; // Set alpha to 0 (transparent)
-            } else {
-                nonTransparentPixels.push({x, y});
             }
             
             // Edge detection - if this pixel is not white but neighbors are, it's an edge
@@ -139,79 +131,33 @@ export class AssetGenerator {
         // Put the processed data back on the canvas
         ctx.putImageData(imageData, 0, 0);
         
+        // Generate pixel map for collision detection
+        const pixelMap = this.generatePixelMap(canvas, imageData);
+        
         // Create a new image from the processed canvas
         const processedImg = new Image();
         processedImg.src = canvas.toDataURL();
-        
-        // Generate simplified collision polygon from non-transparent pixels
-        processedImg.collisionPolygon = this.generateCollisionPolygon(nonTransparentPixels, canvas.width, canvas.height);
+        processedImg.pixelMap = pixelMap;
         
         return processedImg;
     }
     
-    generateCollisionPolygon(pixels, width, height) {
-        if (pixels.length === 0) return [];
+    generatePixelMap(canvas, imageData) {
+        const data = imageData.data;
+        const width = canvas.width;
+        const height = canvas.height;
+        const pixelMap = [];
         
-        // Simplification: Sample the outline at regular intervals
-        // For complex shapes, a convex hull or marching squares would be better
-        const sampleRate = Math.max(width, height) / 20; // Adjust sample rate based on image size
-        const edgePoints = [];
-        
-        // Find edge points by sampling the perimeter
-        // Top edge
-        for (let x = 0; x < width; x += sampleRate) {
-            for (let y = 0; y < height; y++) {
-                if (this.hasPixelAt(pixels, x, y)) {
-                    edgePoints.push({x, y});
-                    break;
-                }
-            }
-        }
-        
-        // Right edge
-        for (let y = 0; y < height; y += sampleRate) {
-            for (let x = width - 1; x >= 0; x--) {
-                if (this.hasPixelAt(pixels, x, y)) {
-                    edgePoints.push({x, y});
-                    break;
-                }
-            }
-        }
-        
-        // Bottom edge
-        for (let x = width - 1; x >= 0; x -= sampleRate) {
-            for (let y = height - 1; y >= 0; y--) {
-                if (this.hasPixelAt(pixels, x, y)) {
-                    edgePoints.push({x, y});
-                    break;
-                }
-            }
-        }
-        
-        // Left edge
-        for (let y = height - 1; y >= 0; y -= sampleRate) {
+        // Create a 2D array representing which pixels are visible
+        for (let y = 0; y < height; y++) {
+            pixelMap[y] = [];
             for (let x = 0; x < width; x++) {
-                if (this.hasPixelAt(pixels, x, y)) {
-                    edgePoints.push({x, y});
-                    break;
-                }
+                const index = (y * width + x) * 4;
+                // If alpha > 0, pixel is visible
+                pixelMap[y][x] = data[index + 3] > 0;
             }
         }
         
-        // Reduce the number of points if there are too many
-        if (edgePoints.length > 12) {
-            const simplifiedPoints = [];
-            const step = Math.floor(edgePoints.length / 12);
-            for (let i = 0; i < edgePoints.length; i += step) {
-                simplifiedPoints.push(edgePoints[i]);
-            }
-            return simplifiedPoints;
-        }
-        
-        return edgePoints;
-    }
-    
-    hasPixelAt(pixels, x, y) {
-        return pixels.some(p => Math.abs(p.x - x) < 2 && Math.abs(p.y - y) < 2);
+        return pixelMap;
     }
 }

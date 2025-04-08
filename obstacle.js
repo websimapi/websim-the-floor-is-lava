@@ -7,56 +7,79 @@ export class Obstacle {
         this.velX = velX;
         this.velY = velY;
         this.image = image;
-        
-        // Create collision polygon if the image has one
-        this.collisionPolygon = this.image && this.image.collisionPolygon ? 
-            this.transformPolygon(this.image.collisionPolygon) : null;
-    }
-    
-    transformPolygon(sourcePolygon) {
-        if (!sourcePolygon || sourcePolygon.length === 0) return null;
-        
-        // Scale and position the polygon points based on current size and position
-        const xScale = this.width / this.image.width;
-        const yScale = this.height / this.image.height;
-        
-        return sourcePolygon.map(point => {
-            return {
-                x: this.x + point.x * xScale,
-                y: this.y + point.y * yScale
-            };
-        });
     }
     
     update() {
         this.x += this.velX;
         this.y += this.velY;
-        
-        // Update collision polygon position
-        if (this.collisionPolygon) {
-            this.collisionPolygon = this.transformPolygon(this.image.collisionPolygon);
-        }
     }
     
     draw(ctx) {
         if (this.image) {
             ctx.drawImage(this.image, this.x, this.y, this.width, this.height);
-            
-            // Debug: Draw collision polygon
-            /*if (this.collisionPolygon && this.collisionPolygon.length > 0) {
-                ctx.beginPath();
-                ctx.moveTo(this.collisionPolygon[0].x, this.collisionPolygon[0].y);
-                for (let i = 1; i < this.collisionPolygon.length; i++) {
-                    ctx.lineTo(this.collisionPolygon[i].x, this.collisionPolygon[i].y);
-                }
-                ctx.closePath();
-                ctx.strokeStyle = 'rgba(255, 0, 0, 0.5)';
-                ctx.stroke();
-            }*/
         } else {
             // Fallback if image is not loaded
             ctx.fillStyle = 'red';
             ctx.fillRect(this.x, this.y, this.width, this.height);
         }
+    }
+    
+    isColliding(object) {
+        // First do a quick bounding box check (optimization)
+        if (!(this.x < object.x + object.width &&
+               this.x + this.width > object.x &&
+               this.y < object.y + object.height &&
+               this.y + this.height > object.y)) {
+            return false;
+        }
+        
+        // If we have pixel maps available, do precise collision detection
+        if (this.image?.pixelMap && object.image?.pixelMap) {
+            return this.pixelPerfectCollision(object);
+        }
+        
+        // Fallback to bounding box collision
+        return true;
+    }
+    
+    pixelPerfectCollision(object) {
+        // Calculate the overlap region
+        const overlapX = Math.max(this.x, object.x);
+        const overlapY = Math.max(this.y, object.y);
+        const overlapWidth = Math.min(this.x + this.width, object.x + object.width) - overlapX;
+        const overlapHeight = Math.min(this.y + this.height, object.y + object.height) - overlapY;
+        
+        // Check each pixel in the overlap region
+        for (let y = 0; y < overlapHeight; y++) {
+            for (let x = 0; x < overlapWidth; x++) {
+                // Get relative position in each object's coordinate system
+                const thisX = Math.floor(overlapX + x - this.x);
+                const thisY = Math.floor(overlapY + y - this.y);
+                const objX = Math.floor(overlapX + x - object.x);
+                const objY = Math.floor(overlapY + y - object.y);
+                
+                // Check if both objects have opaque pixels at this point
+                // Adjust for image scaling by using proportion of actual size to image size
+                const thisScaleX = this.image.width / this.width;
+                const thisScaleY = this.image.height / this.height;
+                const objScaleX = object.image.width / object.width;
+                const objScaleY = object.image.height / object.height;
+                
+                const thisPixelX = Math.min(Math.floor(thisX * thisScaleX), this.image.width - 1);
+                const thisPixelY = Math.min(Math.floor(thisY * thisScaleY), this.image.height - 1);
+                const objPixelX = Math.min(Math.floor(objX * objScaleX), object.image.width - 1);
+                const objPixelY = Math.min(Math.floor(objY * objScaleY), object.image.height - 1);
+                
+                // Check if both pixels are visible
+                if (thisPixelX >= 0 && thisPixelY >= 0 && objPixelX >= 0 && objPixelY >= 0 &&
+                    this.image.pixelMap[thisPixelY][thisPixelX] && 
+                    object.image.pixelMap[objPixelY][objPixelX]) {
+                    return true;
+                }
+            }
+        }
+        
+        // No pixel overlap found
+        return false;
     }
 }

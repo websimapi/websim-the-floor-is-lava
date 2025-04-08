@@ -72,82 +72,62 @@ export class Player {
     }
     
     isColliding(object) {
-        // Use polygon collision if available
-        if (object.collisionPolygon && object.collisionPolygon.length > 0) {
-            // Create a simple polygon for the player
-            const playerPolygon = [
-                { x: this.x, y: this.y },
-                { x: this.x + this.width, y: this.y },
-                { x: this.x + this.width, y: this.y + this.height },
-                { x: this.x, y: this.y + this.height }
-            ];
-            
-            return this.polygonsIntersect(playerPolygon, object.collisionPolygon);
-        }
-        
-        // Fall back to rectangle collision
-        return this.x < object.x + object.width &&
+        // First do a quick bounding box check (optimization)
+        if (!(this.x < object.x + object.width &&
                this.x + this.width > object.x &&
                this.y < object.y + object.height &&
-               this.y + this.height > object.y;
+               this.y + this.height > object.y)) {
+            return false;
+        }
+        
+        // If we have pixel maps available, do precise collision detection
+        if (this.image?.pixelMap && object.image?.pixelMap) {
+            return this.pixelPerfectCollision(object);
+        }
+        
+        // Fallback to bounding box collision
+        return true;
     }
     
-    polygonsIntersect(poly1, poly2) {
-        // Check if any line segment from poly1 intersects with any from poly2
-        for (let i = 0; i < poly1.length; i++) {
-            const i2 = (i + 1) % poly1.length;
-            const p1 = poly1[i];
-            const p2 = poly1[i2];
-            
-            for (let j = 0; j < poly2.length; j++) {
-                const j2 = (j + 1) % poly2.length;
-                const q1 = poly2[j];
-                const q2 = poly2[j2];
+    pixelPerfectCollision(object) {
+        // Calculate the overlap region
+        const overlapX = Math.max(this.x, object.x);
+        const overlapY = Math.max(this.y, object.y);
+        const overlapWidth = Math.min(this.x + this.width, object.x + object.width) - overlapX;
+        const overlapHeight = Math.min(this.y + this.height, object.y + object.height) - overlapY;
+        
+        // Check each pixel in the overlap region
+        for (let y = 0; y < overlapHeight; y++) {
+            for (let x = 0; x < overlapWidth; x++) {
+                // Get relative position in each object's coordinate system
+                const thisX = Math.floor(overlapX + x - this.x);
+                const thisY = Math.floor(overlapY + y - this.y);
+                const objX = Math.floor(overlapX + x - object.x);
+                const objY = Math.floor(overlapY + y - object.y);
                 
-                if (this.lineSegmentsIntersect(p1, p2, q1, q2)) {
+                // Check if both objects have opaque pixels at this point
+                // Adjust for image scaling by using proportion of actual size to image size
+                const thisScaleX = this.image.width / this.width;
+                const thisScaleY = this.image.height / this.height;
+                const objScaleX = object.image.width / object.width;
+                const objScaleY = object.image.height / object.height;
+                
+                const thisPixelX = Math.min(Math.floor(thisX * thisScaleX), this.image.width - 1);
+                const thisPixelY = Math.min(Math.floor(thisY * thisScaleY), this.image.height - 1);
+                const objPixelX = Math.min(Math.floor(objX * objScaleX), object.image.width - 1);
+                const objPixelY = Math.min(Math.floor(objY * objScaleY), object.image.height - 1);
+                
+                // Check if both pixels are visible
+                if (thisPixelX >= 0 && thisPixelY >= 0 && objPixelX >= 0 && objPixelY >= 0 &&
+                    this.image.pixelMap[thisPixelY][thisPixelX] && 
+                    object.image.pixelMap[objPixelY][objPixelX]) {
                     return true;
                 }
             }
         }
         
-        // Check if one polygon is inside the other
-        return this.isPointInPolygon(poly1[0], poly2) || this.isPointInPolygon(poly2[0], poly1);
-    }
-    
-    lineSegmentsIntersect(p1, p2, q1, q2) {
-        const d1 = this.direction(q1, q2, p1);
-        const d2 = this.direction(q1, q2, p2);
-        const d3 = this.direction(p1, p2, q1);
-        const d4 = this.direction(p1, p2, q2);
-        
-        // Check if lines intersect
-        return (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-                ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) ||
-               (d1 === 0 && this.onSegment(q1, q2, p1)) ||
-               (d2 === 0 && this.onSegment(q1, q2, p2)) ||
-               (d3 === 0 && this.onSegment(p1, p2, q1)) ||
-               (d4 === 0 && this.onSegment(p1, p2, q2));
-    }
-    
-    direction(a, b, c) {
-        return (c.x - a.x) * (b.y - a.y) - (b.x - a.x) * (c.y - a.y);
-    }
-    
-    onSegment(p, q, r) {
-        return r.x <= Math.max(p.x, q.x) && r.x >= Math.min(p.x, q.x) &&
-               r.y <= Math.max(p.y, q.y) && r.y >= Math.min(p.y, q.y);
-    }
-    
-    isPointInPolygon(point, polygon) {
-        let isInside = false;
-        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-            if ((polygon[i].y > point.y) !== (polygon[j].y > point.y) &&
-                point.x < ((polygon[j].x - polygon[i].x) * (point.y - polygon[i].y) / 
-                           (polygon[j].y - polygon[i].y) + polygon[i].x)) {
-                isInside = !isInside;
-            }
-        }
-        return isInside;
+        // No pixel overlap found
+        return false;
     }
     
     draw(ctx) {

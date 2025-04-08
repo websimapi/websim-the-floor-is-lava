@@ -233,40 +233,25 @@ class Game {
             
             platform.x -= this.scrollSpeed;
             
-            // Update collision polygon position after platform moves
-            if (platform.collisionPolygon) {
-                platform.updateCollisionPolygon();
-            }
+            // Check if player's feet are near the platform's top surface
+            const playerFeet = this.player.y + this.player.height;
+            const platformTop = platform.y;
             
-            // Check if player is above the platform and falling onto it
+            // Modified platform collision with shape-based detection
             if (this.player.velY >= 0 && 
-                this.player.y + this.player.height <= platform.y + 10) {
+                playerFeet <= platformTop + 10 &&
+                playerFeet + this.player.velY >= platformTop) {
                 
-                // For polygon collision, check if player's bottom intersects with platform
-                let playerBottom = {
-                    x: this.player.x + this.player.width / 2,
-                    y: this.player.y + this.player.height + this.player.velY
+                // Check horizontal alignment using pixel-perfect collision
+                const tempPlayer = {
+                    x: this.player.x,
+                    y: platformTop - this.player.height,
+                    width: this.player.width,
+                    height: this.player.height,
+                    image: this.player.image
                 };
                 
-                // Check using either polygon or rectangle depending on what's available
-                let collision = false;
-                
-                if (platform.collisionPolygon && platform.collisionPolygon.length > 0) {
-                    // For polygon collision, check if player's corners intersect with platform
-                    const playerBottomLeft = { x: this.player.x, y: this.player.y + this.player.height + this.player.velY };
-                    const playerBottomRight = { x: this.player.x + this.player.width, y: this.player.y + this.player.height + this.player.velY };
-                    
-                    collision = this.isPointInPolygon(playerBottom, platform.collisionPolygon) ||
-                               this.isPointInPolygon(playerBottomLeft, platform.collisionPolygon) ||
-                               this.isPointInPolygon(playerBottomRight, platform.collisionPolygon);
-                } else {
-                    // Fallback to rectangle collision
-                    collision = this.player.x + this.player.width > platform.x + 5 &&
-                               this.player.x < platform.x + platform.width - 5 &&
-                               this.player.y + this.player.height + this.player.velY >= platform.y;
-                }
-                
-                if (collision) {
+                if (platform.isColliding(tempPlayer)) {
                     this.player.y = platform.y - this.player.height;
                     this.player.velY = 0;
                     this.player.canJump = true;
@@ -297,8 +282,8 @@ class Game {
             
             obstacle.update();
             
-            // Check collision with player
-            if (this.player.isColliding(obstacle)) {
+            // Check collision with player using pixel-perfect collision
+            if (obstacle.isColliding(this.player)) {
                 this.lives--;
                 this.obstacles.splice(i, 1);
                 i--;
@@ -346,18 +331,6 @@ class Game {
         
         // Update UI
         this.updateUI();
-    }
-    
-    isPointInPolygon(point, polygon) {
-        let isInside = false;
-        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-            if ((polygon[i].y > point.y) !== (polygon[j].y > point.y) &&
-                point.x < ((polygon[j].x - polygon[i].x) * (point.y - polygon[i].y) / 
-                           (polygon[j].y - polygon[i].y) + polygon[i].x)) {
-                isInside = !isInside;
-            }
-        }
-        return isInside;
     }
     
     render() {
