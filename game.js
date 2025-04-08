@@ -33,6 +33,9 @@ class Game {
         this.obstacleSpawnRate = 150;
         this.frameCount = 0;
         
+        // Disable start button until assets are loaded
+        document.getElementById('start-button').disabled = true;
+        
         // Initialize assets and player
         this.initializeGame();
         
@@ -63,6 +66,9 @@ class Game {
         
         // Create initial platforms
         this.createInitialPlatforms();
+        
+        // Enable start button only after assets are loaded
+        document.getElementById('start-button').disabled = false;
     }
     
     resizeCanvas() {
@@ -72,12 +78,13 @@ class Game {
     
     createInitialPlatforms() {
         // Create ground platform
+        const groundImage = this.assetGenerator.platformImages?.ground;
         const ground = new Platform(
             0, 
             this.canvas.height - 40, 
             this.canvas.width, 
             40, 
-            this.assetGenerator.platformImages.ground
+            groundImage
         );
         this.platforms.push(ground);
         
@@ -90,7 +97,7 @@ class Game {
     addRandomPlatform() {
         const platformTypes = ['couch', 'table', 'chair', 'bookshelf'];
         const type = platformTypes[Math.floor(Math.random() * platformTypes.length)];
-        const image = this.assetGenerator.platformImages[type];
+        const image = this.assetGenerator.platformImages?.[type];
         
         let width = 100 + Math.random() * 150;
         let height = 30 + Math.random() * 40;
@@ -119,7 +126,7 @@ class Game {
     addRandomObstacle() {
         const obstacleTypes = ['fireball', 'lavadrip'];
         const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
-        const image = this.assetGenerator.obstacleImages[type];
+        const image = this.assetGenerator.obstacleImages?.[type];
         
         let width = 40;
         let height = 40;
@@ -213,6 +220,9 @@ class Game {
         for (let i = 0; i < this.platforms.length; i++) {
             const platform = this.platforms[i];
             
+            // Skip if platform is undefined
+            if (!platform) continue;
+            
             platform.x -= this.scrollSpeed;
             
             if (this.player.velY >= 0 && this.player.isColliding(platform)) {
@@ -232,6 +242,9 @@ class Game {
         // Update obstacles
         for (let i = 0; i < this.obstacles.length; i++) {
             const obstacle = this.obstacles[i];
+            
+            // Skip if obstacle is undefined
+            if (!obstacle) continue;
             
             obstacle.update();
             
@@ -336,4 +349,3 @@ class Game {
 document.addEventListener('DOMContentLoaded', () => {
     const game = new Game();
 });
-

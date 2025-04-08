@@ -90,3 +90,13 @@ button:hover {
     transform: scale(1.05);
 }
 
+button:disabled {
+    background-color: #999;
+    cursor: not-allowed;
+    transform: none;
+}
+
+button:disabled:hover {
+    background-color: #999;
+    transform: none;
+}
