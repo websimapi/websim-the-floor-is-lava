@@ -1,3 +1,6 @@
+import { Platform } from './platform.js';
+import { Obstacle } from './obstacle.js';
+
 export class LevelGenerator {
     constructor(game) {
         this.game = game;
