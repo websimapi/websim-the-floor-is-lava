@@ -141,6 +141,26 @@ export class Player {
                 ctx.drawImage(this.image, -this.x - this.width, this.y, this.width, this.height);
                 ctx.restore();
             }
+            
+            // Debug: draw pixel map hitbox
+            if (this.image.pixelMap) {
+                const scaleX = this.width / this.image.width;
+                const scaleY = this.height / this.image.height;
+                
+                ctx.fillStyle = 'rgba(0, 0, 255, 0.2)';
+                for (let y = 0; y < this.image.height; y++) {
+                    for (let x = 0; x < this.image.width; x++) {
+                        if (this.image.pixelMap[y][x]) {
+                            ctx.fillRect(
+                                this.x + (x * scaleX),
+                                this.y + (y * scaleY),
+                                scaleX,
+                                scaleY
+                            );
+                        }
+                    }
+                }
+            }
         } else {
             // Fallback if image is not loaded
             ctx.fillStyle = 'blue';

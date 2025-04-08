@@ -370,15 +370,38 @@ class Game {
         // Draw platforms
         for (const platform of this.platforms) {
             platform.draw(this.ctx);
+            
+            // Draw platform collision box
+            this.ctx.strokeStyle = 'rgba(0, 255, 0, 0.7)';
+            this.ctx.lineWidth = 2;
+            this.ctx.strokeRect(platform.x, platform.y, platform.width, platform.height);
         }
         
         // Draw obstacles
         for (const obstacle of this.obstacles) {
             obstacle.draw(this.ctx);
+            
+            // Draw obstacle collision box
+            this.ctx.strokeStyle = 'rgba(255, 0, 0, 0.7)';
+            this.ctx.lineWidth = 2;
+            this.ctx.strokeRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         }
         
         // Draw player
         this.player.draw(this.ctx);
+        
+        // Draw player collision box
+        this.ctx.strokeStyle = 'rgba(0, 0, 255, 0.7)';
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeRect(this.player.x, this.player.y, this.player.width, this.player.height);
+        
+        // Draw player feet detection line
+        this.ctx.strokeStyle = 'rgba(255, 255, 0, 0.9)';
+        this.ctx.lineWidth = 3;
+        this.ctx.beginPath();
+        this.ctx.moveTo(this.player.x, this.player.y + this.player.height);
+        this.ctx.lineTo(this.player.x + this.player.width, this.player.y + this.player.height);
+        this.ctx.stroke();
     }
     
     gameLoop() {
