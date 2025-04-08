@@ -233,18 +233,46 @@ class Game {
             
             platform.x -= this.scrollSpeed;
             
-            // Check collision with platform from above
+            // Update collision polygon position after platform moves
+            if (platform.collisionPolygon) {
+                platform.updateCollisionPolygon();
+            }
+            
+            // Check if player is above the platform and falling onto it
             if (this.player.velY >= 0 && 
-                this.player.y + this.player.height <= platform.y + 10 &&
-                this.player.y + this.player.height + this.player.velY >= platform.y &&
-                this.player.x + this.player.width > platform.x + 5 &&
-                this.player.x < platform.x + platform.width - 5) {
+                this.player.y + this.player.height <= platform.y + 10) {
+                
+                // For polygon collision, check if player's bottom intersects with platform
+                let playerBottom = {
+                    x: this.player.x + this.player.width / 2,
+                    y: this.player.y + this.player.height + this.player.velY
+                };
+                
+                // Check using either polygon or rectangle depending on what's available
+                let collision = false;
+                
+                if (platform.collisionPolygon && platform.collisionPolygon.length > 0) {
+                    // For polygon collision, check if player's corners intersect with platform
+                    const playerBottomLeft = { x: this.player.x, y: this.player.y + this.player.height + this.player.velY };
+                    const playerBottomRight = { x: this.player.x + this.player.width, y: this.player.y + this.player.height + this.player.velY };
                     
-                this.player.y = platform.y - this.player.height;
-                this.player.velY = 0;
-                this.player.canJump = true;
-                this.player.doubleJumpAvailable = false;
-                onPlatform = true;
+                    collision = this.isPointInPolygon(playerBottom, platform.collisionPolygon) ||
+                               this.isPointInPolygon(playerBottomLeft, platform.collisionPolygon) ||
+                               this.isPointInPolygon(playerBottomRight, platform.collisionPolygon);
+                } else {
+                    // Fallback to rectangle collision
+                    collision = this.player.x + this.player.width > platform.x + 5 &&
+                               this.player.x < platform.x + platform.width - 5 &&
+                               this.player.y + this.player.height + this.player.velY >= platform.y;
+                }
+                
+                if (collision) {
+                    this.player.y = platform.y - this.player.height;
+                    this.player.velY = 0;
+                    this.player.canJump = true;
+                    this.player.doubleJumpAvailable = false;
+                    onPlatform = true;
+                }
             }
             
             // Remove platforms that are offscreen
@@ -318,6 +346,18 @@ class Game {
         
         // Update UI
         this.updateUI();
+    }
+    
+    isPointInPolygon(point, polygon) {
+        let isInside = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+            if ((polygon[i].y > point.y) !== (polygon[j].y > point.y) &&
+                point.x < ((polygon[j].x - polygon[i].x) * (point.y - polygon[i].y) / 
+                           (polygon[j].y - polygon[i].y) + polygon[i].x)) {
+                isInside = !isInside;
+            }
+        }
+        return isInside;
     }
     
     render() {
