@@ -2,6 +2,7 @@ import { AssetGenerator } from './assetGenerator.js';
 import { Player } from './player.js';
 import { Platform } from './platform.js';
 import { Obstacle } from './obstacle.js';
+import { LevelGenerator } from './levelGenerator.js';
 
 class Game {
     constructor() {
@@ -25,7 +26,7 @@ class Game {
         
         this.platforms = [];
         this.obstacles = [];
-        this.lavaLevel = this.canvas.height - 50;
+        this.lavaLevel = this.canvas.height - 80;
         
         // Game speed and difficulty settings
         this.scrollSpeed = 1;
@@ -57,10 +58,13 @@ class Game {
         this.assetGenerator = new AssetGenerator();
         await this.assetGenerator.initialize();
         
+        // Initialize level generator
+        this.levelGenerator = new LevelGenerator(this);
+        
         // Create player with image
         this.player = new Player(
             100, 
-            this.canvas.height - 150, 
+            this.canvas.height - 250, 
             50, 
             80, 
             this.assetGenerator.playerImage
@@ -90,81 +94,34 @@ class Game {
         );
         this.platforms.push(ground);
         
-        // Add a platform directly under the player spawn position
-        const spawnPlatform = new Platform(
-            50, 
-            this.canvas.height - 150 + 80, // Player spawn y + player height
-            200, 
-            40, 
-            this.assetGenerator.platformImages?.couch
-        );
-        this.platforms.push(spawnPlatform);
+        // Add multiple platforms near player spawn
+        this.addSafePlatform(50, this.canvas.height - 150 + 80, 200, 40, 'couch');
+        this.addSafePlatform(300, this.canvas.height - 200, 150, 40, 'table');
+        this.addSafePlatform(500, this.canvas.height - 250, 180, 40, 'chair');
+        this.addSafePlatform(200, this.canvas.height - 300, 160, 40, 'bookshelf');
         
-        // Add some initial platforms
+        // Add some initial platforms further out
         for (let i = 0; i < 5; i++) {
             this.addRandomPlatform();
         }
     }
     
-    addRandomPlatform() {
-        const platformTypes = ['couch', 'table', 'chair', 'bookshelf'];
-        const type = platformTypes[Math.floor(Math.random() * platformTypes.length)];
+    addSafePlatform(x, y, width, height, type) {
         const image = this.assetGenerator.platformImages?.[type];
-        
-        let width = 150 + Math.random() * 200;
-        let height = 40 + Math.random() * 50;
-        
-        if (type === 'couch') {
-            width = 250;
-            height = 60;
-        } else if (type === 'table') {
-            width = 200;
-            height = 50;
-        } else if (type === 'chair') {
-            width = 120;
-            height = 70;
-        } else if (type === 'bookshelf') {
-            width = 150;
-            height = 180;
-        }
-        
-        const x = this.canvas.width + Math.random() * 200;
-        const y = 100 + Math.random() * (this.lavaLevel - 300);
-        
         const platform = new Platform(x, y, width, height, image);
         this.platforms.push(platform);
     }
     
+    addRandomPlatform() {
+        const platform = this.levelGenerator.generatePlatform();
+        this.platforms.push(platform);
+    }
+    
     addRandomObstacle() {
-        const obstacleTypes = ['fireball', 'lavadrip'];
-        const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
-        const image = this.assetGenerator.obstacleImages?.[type];
-        
-        let width = 40;
-        let height = 40;
-        let velX = -2 - Math.random() * 3;
-        let velY = 0;
-        
-        if (type === 'fireball') {
-            width = 50;
-            height = 50;
-            velY = Math.random() * 2 - 1;
-        } else if (type === 'lavadrip') {
-            width = 30;
-            height = 60;
-            velY = 2 + Math.random() * 2;
-            velX = -1;
+        const obstacle = this.levelGenerator.generateObstacle();
+        if (obstacle) {
+            this.obstacles.push(obstacle);
         }
-        
-        let x = this.canvas.width;
-        let y = 50 + Math.random() * (this.lavaLevel - 150);
-        
-        if (type === 'lavadrip') {
-            y = 0;
-        }
-        
-        const obstacle = new Obstacle(x, y, width, height, velX, velY, image);
-        this.obstacles.push(obstacle);
     }
     
     startGame() {
@@ -189,7 +146,7 @@ class Game {
         this.createInitialPlatforms();
         
         this.player.x = 100;
-        this.player.y = this.canvas.height - 150;
+        this.player.y = this.canvas.height - 250;
         this.player.velY = 0;
         
         this.gameOverScreen.classList.add('hidden');
@@ -389,6 +346,9 @@ class Game {
             this.platformSpawnRate = Math.max(50, this.platformSpawnRate - 5);
             this.obstacleSpawnRate = Math.max(80, this.obstacleSpawnRate - 10);
         }
+        
+        // Update level generator difficulty
+        this.levelGenerator.updateDifficulty(this.level);
         
         // Update UI
         this.updateUI();
