@@ -56,17 +56,17 @@ class Game {
         this.assetGenerator = new AssetGenerator();
         await this.assetGenerator.initialize();
         
-        // Create player
+        // Create initial platforms first
+        this.createInitialPlatforms();
+        
+        // Create player and position on top of the initial platform
         this.player = new Player(
-            100, 
-            this.canvas.height - 150, 
+            this.canvas.width / 2 - 25, // Center horizontally 
+            this.canvas.height - 40 - 80, // Position on top of the ground platform
             50, 
             80, 
             this.assetGenerator.playerImage
         );
-        
-        // Create initial platforms
-        this.createInitialPlatforms();
         
         // Enable start button only after assets are loaded
         document.getElementById('start-button').disabled = false;
@@ -78,16 +78,30 @@ class Game {
     }
     
     createInitialPlatforms() {
-        // Create ground platform
+        // Create ground platform - now with double width
         const groundImage = this.assetGenerator.platformImages?.ground;
-        const ground = new Platform(
-            0, 
+        
+        // First part of the ground
+        const ground1 = new Platform(
+            this.canvas.width / 2 - 400, 
             this.canvas.height - 40, 
-            this.canvas.width, 
+            400, 
             40, 
             groundImage
         );
-        this.platforms.push(ground);
+        
+        // Second part of the ground connecting to the first part
+        const ground2 = new Platform(
+            this.canvas.width / 2, 
+            this.canvas.height - 40, 
+            400, 
+            40, 
+            groundImage
+        );
+        
+        // Add the joined ground platforms
+        this.platforms.push(ground1);
+        this.platforms.push(ground2);
         
         // Add some initial platforms
         for (let i = 0; i < 5; i++) {
@@ -177,8 +191,9 @@ class Game {
         this.obstacles = [];
         this.createInitialPlatforms();
         
-        this.player.x = 100;
-        this.player.y = this.canvas.height - 150;
+        // Position player on top of the initial platform
+        this.player.x = this.canvas.width / 2 - 25;
+        this.player.y = this.canvas.height - 40 - 80;
         this.player.velY = 0;
         
         this.gameOverScreen.classList.add('hidden');
