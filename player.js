@@ -8,16 +8,14 @@ export class Player {
         
         this.velX = 0;
         this.velY = 0;
-        this.speed = 4;
-        this.jumpStrength = -10;
-        this.gravity = 0.4;
+        this.speed = 5;
+        this.jumpStrength = -12;
+        this.gravity = 0.5;
         this.canJump = false;
-        this.friction = 0.85;
+        this.doubleJumpAvailable = false;
+        this.friction = 0.8;
         
         this.facingRight = true;
-        this.isJumping = false;
-        this.jumpTime = 0;
-        this.maxJumpTime = 15; // Max frames for variable jump height
     }
     
     moveLeft() {
@@ -34,8 +32,10 @@ export class Player {
         if (this.canJump) {
             this.velY = this.jumpStrength;
             this.canJump = false;
-            this.isJumping = true;
-            this.jumpTime = 0;
+            this.doubleJumpAvailable = true;
+        } else if (this.doubleJumpAvailable) {
+            this.velY = this.jumpStrength * 0.8;
+            this.doubleJumpAvailable = false;
         }
     }
     
@@ -43,33 +43,31 @@ export class Player {
         // Apply gravity
         this.velY += this.gravity;
         
-        // Variable jump height - hold button for higher jumps
-        if (this.isJumping) {
-            this.jumpTime++;
-            if (this.jumpTime > this.maxJumpTime) {
-                this.isJumping = false;
-            }
-        }
-        
-        // Apply friction
-        this.velX *= this.friction;
-        
-        // Cap falling speed
-        if (this.velY > 12) {
-            this.velY = 12;
+        // Apply friction only when on ground
+        if (this.canJump) {
+            this.velX *= this.friction;
+        } else {
+            // Less friction in air for better control
+            this.velX *= 0.95;
         }
         
         // Update position
         this.x += this.velX;
         this.y += this.velY;
         
+        // Prevent player from falling through the floor
+        if (this.y > canvas.height - this.height) {
+            this.y = canvas.height - this.height;
+            this.velY = 0;
+            this.canJump = true;
+            this.doubleJumpAvailable = false;
+        }
+        
         // Constrain position within the canvas
         if (this.x < 0) {
             this.x = 0;
-            this.velX = 0; // Stop momentum when hitting wall
         } else if (this.x + this.width > canvas.width) {
             this.x = canvas.width - this.width;
-            this.velX = 0; // Stop momentum when hitting wall
         }
     }
     

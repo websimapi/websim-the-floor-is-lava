@@ -28,14 +28,10 @@ class Game {
         this.lavaLevel = this.canvas.height - 20;
         
         // Game speed and difficulty settings
-        this.scrollSpeed = 0.8;
-        this.platformSpawnRate = 120;
-        this.obstacleSpawnRate = 200;
+        this.scrollSpeed = 1;
+        this.platformSpawnRate = 100;
+        this.obstacleSpawnRate = 150;
         this.frameCount = 0;
-        
-        // Physics settings
-        this.maxScrollSpeed = 3;  
-        this.difficultyIncreaseRate = 300; 
         
         // Disable start button until assets are loaded
         document.getElementById('start-button').disabled = true;
@@ -50,6 +46,7 @@ class Game {
         
         // Controls
         this.keys = {};
+        this.prevJumpKeyPressed = false;
         window.addEventListener('keydown', (e) => this.keys[e.code] = true);
         window.addEventListener('keyup', (e) => this.keys[e.code] = false);
     }
@@ -170,9 +167,9 @@ class Game {
         this.level = 1;
         this.lives = 3;
         this.gameOver = false;
-        this.scrollSpeed = 0.8;
-        this.platformSpawnRate = 120;
-        this.obstacleSpawnRate = 200;
+        this.scrollSpeed = 1;
+        this.platformSpawnRate = 100;
+        this.obstacleSpawnRate = 150;
         
         this.updateUI();
         
@@ -204,8 +201,15 @@ class Game {
             this.player.moveRight();
         }
         
-        if ((this.keys['ArrowUp'] || this.keys['KeyW'] || this.keys['Space']) && this.player.canJump) {
-            this.player.jump();
+        // Check for jump keys being pressed
+        const jumpKeyPressed = this.keys['ArrowUp'] || this.keys['KeyW'] || this.keys['Space'];
+        
+        // Store previous jump state to detect new key presses
+        if (this.prevJumpKeyPressed !== jumpKeyPressed) {
+            if (jumpKeyPressed) {
+                this.player.jump();
+            }
+            this.prevJumpKeyPressed = jumpKeyPressed;
         }
     }
     
@@ -218,8 +222,7 @@ class Game {
         // Update player
         this.player.update(this.canvas);
         
-        // Check if player is on platform
-        this.player.canJump = false;
+        // Check if player is on platform or falling
         let onPlatform = false;
         
         for (let i = 0; i < this.platforms.length; i++) {
@@ -230,15 +233,17 @@ class Game {
             
             platform.x -= this.scrollSpeed;
             
+            // Check collision with platform from above
             if (this.player.velY >= 0 && 
-                this.player.x + this.player.width * 0.3 < platform.x + platform.width &&
-                this.player.x + this.player.width * 0.7 > platform.x &&
                 this.player.y + this.player.height <= platform.y + 10 &&
-                this.player.y + this.player.height >= platform.y - 10) {
-                
+                this.player.y + this.player.height + this.player.velY >= platform.y &&
+                this.player.x + this.player.width > platform.x + 5 &&
+                this.player.x < platform.x + platform.width - 5) {
+                    
                 this.player.y = platform.y - this.player.height;
                 this.player.velY = 0;
                 this.player.canJump = true;
+                this.player.doubleJumpAvailable = false;
                 onPlatform = true;
             }
             
@@ -250,9 +255,9 @@ class Game {
             }
         }
         
-        // Apply gravity more strongly when not on platform for better feel
-        if (!onPlatform) {
-            this.player.velY += this.player.gravity * 0.5;
+        // Reset double jump if not on a platform and falling
+        if (!onPlatform && !this.player.canJump) {
+            this.player.doubleJumpAvailable = this.player.doubleJumpAvailable;
         }
         
         // Update obstacles
@@ -303,13 +308,12 @@ class Game {
             this.addRandomObstacle();
         }
         
-        // Increase level and difficulty more gradually
-        if (this.score > 0 && this.score % this.difficultyIncreaseRate === 0) {
+        // Increase level and difficulty
+        if (this.score > 0 && this.score % 100 === 0) {
             this.level++;
-            // Increase scroll speed with a maximum cap
-            this.scrollSpeed = Math.min(this.maxScrollSpeed, this.scrollSpeed + 0.1);
-            this.platformSpawnRate = Math.max(70, this.platformSpawnRate - 3);
-            this.obstacleSpawnRate = Math.max(120, this.obstacleSpawnRate - 5);
+            this.scrollSpeed += 0.2;
+            this.platformSpawnRate = Math.max(50, this.platformSpawnRate - 5);
+            this.obstacleSpawnRate = Math.max(80, this.obstacleSpawnRate - 10);
         }
         
         // Update UI
@@ -321,7 +325,7 @@ class Game {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
         // Draw background
-        this.ctx.fillStyle = '#663300'; 
+        this.ctx.fillStyle = '#663300'; // Brown wall color
         this.ctx.fillRect(0, 0, this.canvas.width, this.lavaLevel);
         
         // Draw lava
