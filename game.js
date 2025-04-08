@@ -211,6 +211,13 @@ class Game {
             }
             this.prevJumpKeyPressed = jumpKeyPressed;
         }
+        
+        // Handle rocket flight with Shift key
+        if (this.keys['ShiftLeft'] || this.keys['ShiftRight']) {
+            this.player.startFlying();
+        } else {
+            this.player.stopFlying();
+        }
     }
     
     update() {

@@ -15,6 +15,14 @@ export class Player {
         this.doubleJumpAvailable = false;
         this.friction = 0.8;
         
+        // Rocket fuel properties
+        this.maxFuel = 100;
+        this.fuel = this.maxFuel;
+        this.fuelConsumptionRate = 1.5;
+        this.fuelRegenerationRate = 0.5;
+        this.isFlying = false;
+        this.thrustPower = 0.35;
+        
         this.facingRight = true;
     }
     
@@ -39,9 +47,35 @@ export class Player {
         }
     }
     
+    startFlying() {
+        if (this.fuel > 0) {
+            this.isFlying = true;
+        }
+    }
+    
+    stopFlying() {
+        this.isFlying = false;
+    }
+    
     update(canvas) {
         // Apply gravity
         this.velY += this.gravity;
+        
+        // Apply rocket thrust if flying
+        if (this.isFlying && this.fuel > 0) {
+            this.velY -= this.thrustPower;
+            this.fuel -= this.fuelConsumptionRate;
+            if (this.fuel <= 0) {
+                this.isFlying = false;
+                this.fuel = 0;
+            }
+        } else if (!this.isFlying && this.fuel < this.maxFuel) {
+            // Regenerate fuel when not flying
+            this.fuel += this.fuelRegenerationRate;
+            if (this.fuel > this.maxFuel) {
+                this.fuel = this.maxFuel;
+            }
+        }
         
         // Apply friction only when on ground
         if (this.canJump) {
@@ -108,10 +142,54 @@ export class Player {
                 ctx.drawImage(this.image, -this.x - this.width, this.y, this.width, this.height);
                 ctx.restore();
             }
+            
+            // Draw rocket flames when flying
+            if (this.isFlying) {
+                this.drawRocketFlames(ctx);
+            }
+            
+            // Draw fuel meter
+            this.drawFuelMeter(ctx);
         } else {
             // Fallback if image is not loaded
             ctx.fillStyle = 'blue';
             ctx.fillRect(this.x, this.y, this.width, this.height);
         }
+    }
+    
+    drawRocketFlames(ctx) {
+        const flameHeight = 15 + Math.random() * 10;
+        
+        ctx.beginPath();
+        ctx.moveTo(this.x + this.width * 0.3, this.y + this.height);
+        ctx.lineTo(this.x + this.width * 0.5, this.y + this.height + flameHeight);
+        ctx.lineTo(this.x + this.width * 0.7, this.y + this.height);
+        ctx.closePath();
+        
+        // Create gradient for flame
+        const gradient = ctx.createLinearGradient(
+            this.x + this.width * 0.5, this.y + this.height,
+            this.x + this.width * 0.5, this.y + this.height + flameHeight
+        );
+        gradient.addColorStop(0, 'yellow');
+        gradient.addColorStop(0.6, 'orange');
+        gradient.addColorStop(1, 'rgba(255, 0, 0, 0.5)');
+        
+        ctx.fillStyle = gradient;
+        ctx.fill();
+    }
+    
+    drawFuelMeter(ctx) {
+        const meterWidth = 40;
+        const meterHeight = 5;
+        const fillWidth = (this.fuel / this.maxFuel) * meterWidth;
+        
+        // Draw fuel meter background
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(this.x + (this.width - meterWidth) / 2, this.y - 10, meterWidth, meterHeight);
+        
+        // Draw fuel level
+        ctx.fillStyle = this.fuel > 30 ? 'lime' : 'red';
+        ctx.fillRect(this.x + (this.width - meterWidth) / 2, this.y - 10, fillWidth, meterHeight);
     }
 }

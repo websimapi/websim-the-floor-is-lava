@@ -33,20 +33,20 @@ export class Platform {
         if (this.image) {
             ctx.drawImage(this.image, this.x, this.y, this.width, this.height);
             
-            // Draw the outline
-            if (this.collisionPolygon.length > 0) {
-                ctx.beginPath();
-                ctx.moveTo(this.collisionPolygon[0].x, this.collisionPolygon[0].y);
-                
-                for (let i = 1; i < this.collisionPolygon.length; i++) {
-                    ctx.lineTo(this.collisionPolygon[i].x, this.collisionPolygon[i].y);
-                }
-                
-                ctx.closePath();
-                ctx.strokeStyle = 'lime';
-                ctx.lineWidth = 2;
-                ctx.stroke();
-            }
+            // Draw the outline - removed for cleaner visuals
+            // if (this.collisionPolygon.length > 0) {
+            //     ctx.beginPath();
+            //     ctx.moveTo(this.collisionPolygon[0].x, this.collisionPolygon[0].y);
+            //     
+            //     for (let i = 1; i < this.collisionPolygon.length; i++) {
+            //         ctx.lineTo(this.collisionPolygon[i].x, this.collisionPolygon[i].y);
+            //     }
+            //     
+            //     ctx.closePath();
+            //     ctx.strokeStyle = 'lime';
+            //     ctx.lineWidth = 2;
+            //     ctx.stroke();
+            // }
         } else {
             // Fallback if image is not loaded
             ctx.fillStyle = 'brown';
