@@ -28,10 +28,14 @@ class Game {
         this.lavaLevel = this.canvas.height - 20;
         
         // Game speed and difficulty settings
-        this.scrollSpeed = 1;
-        this.platformSpawnRate = 100;
-        this.obstacleSpawnRate = 150;
+        this.scrollSpeed = 0.8;
+        this.platformSpawnRate = 120;
+        this.obstacleSpawnRate = 200;
         this.frameCount = 0;
+        
+        // Physics settings
+        this.maxScrollSpeed = 3;  
+        this.difficultyIncreaseRate = 300; 
         
         // Disable start button until assets are loaded
         document.getElementById('start-button').disabled = true;
@@ -166,9 +170,9 @@ class Game {
         this.level = 1;
         this.lives = 3;
         this.gameOver = false;
-        this.scrollSpeed = 1;
-        this.platformSpawnRate = 100;
-        this.obstacleSpawnRate = 150;
+        this.scrollSpeed = 0.8;
+        this.platformSpawnRate = 120;
+        this.obstacleSpawnRate = 200;
         
         this.updateUI();
         
@@ -216,6 +220,7 @@ class Game {
         
         // Check if player is on platform
         this.player.canJump = false;
+        let onPlatform = false;
         
         for (let i = 0; i < this.platforms.length; i++) {
             const platform = this.platforms[i];
@@ -225,10 +230,16 @@ class Game {
             
             platform.x -= this.scrollSpeed;
             
-            if (this.player.velY >= 0 && this.player.isColliding(platform)) {
+            if (this.player.velY >= 0 && 
+                this.player.x + this.player.width * 0.3 < platform.x + platform.width &&
+                this.player.x + this.player.width * 0.7 > platform.x &&
+                this.player.y + this.player.height <= platform.y + 10 &&
+                this.player.y + this.player.height >= platform.y - 10) {
+                
                 this.player.y = platform.y - this.player.height;
                 this.player.velY = 0;
                 this.player.canJump = true;
+                onPlatform = true;
             }
             
             // Remove platforms that are offscreen
@@ -237,6 +248,11 @@ class Game {
                 i--;
                 this.score += 10;
             }
+        }
+        
+        // Apply gravity more strongly when not on platform for better feel
+        if (!onPlatform) {
+            this.player.velY += this.player.gravity * 0.5;
         }
         
         // Update obstacles
@@ -287,12 +303,13 @@ class Game {
             this.addRandomObstacle();
         }
         
-        // Increase level and difficulty
-        if (this.score > 0 && this.score % 100 === 0) {
+        // Increase level and difficulty more gradually
+        if (this.score > 0 && this.score % this.difficultyIncreaseRate === 0) {
             this.level++;
-            this.scrollSpeed += 0.2;
-            this.platformSpawnRate = Math.max(50, this.platformSpawnRate - 5);
-            this.obstacleSpawnRate = Math.max(80, this.obstacleSpawnRate - 10);
+            // Increase scroll speed with a maximum cap
+            this.scrollSpeed = Math.min(this.maxScrollSpeed, this.scrollSpeed + 0.1);
+            this.platformSpawnRate = Math.max(70, this.platformSpawnRate - 3);
+            this.obstacleSpawnRate = Math.max(120, this.obstacleSpawnRate - 5);
         }
         
         // Update UI
@@ -304,7 +321,7 @@ class Game {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
         // Draw background
-        this.ctx.fillStyle = '#663300'; // Brown wall color
+        this.ctx.fillStyle = '#663300'; 
         this.ctx.fillRect(0, 0, this.canvas.width, this.lavaLevel);
         
         // Draw lava

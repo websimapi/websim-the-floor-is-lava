@@ -8,13 +8,16 @@ export class Player {
         
         this.velX = 0;
         this.velY = 0;
-        this.speed = 5;
-        this.jumpStrength = -12;
-        this.gravity = 0.5;
+        this.speed = 4;
+        this.jumpStrength = -10;
+        this.gravity = 0.4;
         this.canJump = false;
-        this.friction = 0.8;
+        this.friction = 0.85;
         
         this.facingRight = true;
+        this.isJumping = false;
+        this.jumpTime = 0;
+        this.maxJumpTime = 15; // Max frames for variable jump height
     }
     
     moveLeft() {
@@ -31,6 +34,8 @@ export class Player {
         if (this.canJump) {
             this.velY = this.jumpStrength;
             this.canJump = false;
+            this.isJumping = true;
+            this.jumpTime = 0;
         }
     }
     
@@ -38,8 +43,21 @@ export class Player {
         // Apply gravity
         this.velY += this.gravity;
         
+        // Variable jump height - hold button for higher jumps
+        if (this.isJumping) {
+            this.jumpTime++;
+            if (this.jumpTime > this.maxJumpTime) {
+                this.isJumping = false;
+            }
+        }
+        
         // Apply friction
         this.velX *= this.friction;
+        
+        // Cap falling speed
+        if (this.velY > 12) {
+            this.velY = 12;
+        }
         
         // Update position
         this.x += this.velX;
@@ -48,8 +66,10 @@ export class Player {
         // Constrain position within the canvas
         if (this.x < 0) {
             this.x = 0;
+            this.velX = 0; // Stop momentum when hitting wall
         } else if (this.x + this.width > canvas.width) {
             this.x = canvas.width - this.width;
+            this.velX = 0; // Stop momentum when hitting wall
         }
     }
     
@@ -78,4 +98,3 @@ export class Player {
         }
     }
 }
-
